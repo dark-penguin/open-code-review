@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/alibaba/open-code-review/internal/config/template"
+	"github.com/alibaba/open-code-review/internal/llm"
 	"github.com/spf13/cobra"
 )
 
@@ -62,6 +63,17 @@ func addConcurrencyFlags(cmd *cobra.Command, concurrency, timeout, maxTools, max
 
 func addModelFlag(cmd *cobra.Command, target *string) {
 	cmd.Flags().StringVar(target, "model", "", "override LLM model for this run (e.g., claude-opus-4-6)")
+	cmd.RegisterFlagCompletionFunc("model", completeModels)
+}
+
+// completeModels provides shell completion for the --model flag by suggesting
+// models from all built-in provider presets.
+func completeModels(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	var models []string
+	for _, provider := range llm.ListProviders() {
+		models = append(models, provider.Models...)
+	}
+	return models, cobra.ShellCompDirectiveNoFileComp
 }
 
 func addProviderFlag(cmd *cobra.Command, target *string) {
