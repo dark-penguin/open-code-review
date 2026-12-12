@@ -67,13 +67,47 @@ func addModelFlag(cmd *cobra.Command, target *string) {
 }
 
 // completeModels provides shell completion for the --model flag by suggesting
-// models from all built-in provider presets.
+// models from the currently selected provider. It checks if --provider was
+// already specified on the command line; if not, it falls back to the active
+// provider from the config file.
 func completeModels(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-	var models []string
-	for _, provider := range llm.ListProviders() {
-		models = append(models, provider.Models...)
+	const noFileComp = cobra.ShellCompDirectiveNoFileComp
+
+	providerName, _ := cmd.Flags().GetString("provider")
+
+	cfg := loadConfigForCompletion()
+	if providerName == "" && cfg != nil {
+		providerName = cfg.Provider
 	}
-	return models, cobra.ShellCompDirectiveNoFileComp
+	if providerName == "" {
+		return nil, noFileComp
+	}
+
+	// Built-in provider.
+	if p, ok := llm.LookupProvider(providerName); ok {
+		return p.Models, noFileComp
+	}
+
+	// Custom provider from config.
+	if cfg != nil {
+		if entry, ok := cfg.CustomProviders[providerName]; ok && len(entry.Models) > 0 {
+			return entry.Models, noFileComp
+		}
+	}
+
+	return nil, noFileComp
+}
+
+func loadConfigForCompletion() *Config {
+	path, err := defaultConfigPath()
+	if err != nil {
+		return nil
+	}
+	cfg, err := LoadAppConfig(path)
+	if err != nil {
+		return nil
+	}
+	return cfg
 }
 
 func addProviderFlag(cmd *cobra.Command, target *string) {
