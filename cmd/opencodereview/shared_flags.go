@@ -83,8 +83,14 @@ func completeModels(cmd *cobra.Command, args []string, toComplete string) ([]str
 		return nil, noFileComp
 	}
 
-	// Built-in provider.
+	// Built-in provider; merge models configured for the preset so completion
+	// matches the runtime's effective model list (provider_cmd does the same).
 	if p, ok := llm.LookupProvider(providerName); ok {
+		if cfg != nil {
+			if entry, ok := cfg.Providers[providerName]; ok && len(entry.Models) > 0 {
+				return mergeModelLists(p.Models, entry.Models), noFileComp
+			}
+		}
 		return p.Models, noFileComp
 	}
 
