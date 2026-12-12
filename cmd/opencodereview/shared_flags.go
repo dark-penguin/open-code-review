@@ -104,6 +104,26 @@ func completeModels(cmd *cobra.Command, args []string, toComplete string) ([]str
 	return nil, noFileComp
 }
 
+// completeProviders suggests provider names for the --provider flag: built-in
+// providers plus custom providers defined in the config file.
+func completeProviders(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	const noFileComp = cobra.ShellCompDirectiveNoFileComp
+
+	names := make([]string, 0)
+	for _, p := range llm.ListProviders() {
+		names = append(names, p.Name)
+	}
+
+	cfg := loadConfigForCompletion()
+	if cfg != nil {
+		for name := range cfg.CustomProviders {
+			names = append(names, name)
+		}
+	}
+
+	return names, noFileComp
+}
+
 func loadConfigForCompletion() *Config {
 	path, err := defaultConfigPath()
 	if err != nil {
@@ -118,6 +138,7 @@ func loadConfigForCompletion() *Config {
 
 func addProviderFlag(cmd *cobra.Command, target *string) {
 	cmd.Flags().StringVar(target, "provider", "", "override configured LLM provider for this run")
+	cmd.RegisterFlagCompletionFunc("provider", completeProviders)
 }
 
 func addPreviewFlag(cmd *cobra.Command, target *bool) {
